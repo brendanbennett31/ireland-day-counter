@@ -169,6 +169,11 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
   box-shadow: 0 8px 28px rgba(0,0,0,0.25);
 }
 .toast.good { background: var(--fg); color: var(--bg); }
+.toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.toast[hidden] { display: none; }
+.toast .undo { flex: none; border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 8px; padding: 6px 14px; min-height: 36px; font-weight: 800; cursor: pointer; }
+.confirm { background: var(--over-soft); border: 1px solid var(--over); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.confirm p { margin: 0; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .panel > summary { cursor: pointer; padding: 14px 16px; font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -220,9 +225,12 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
   <section class="alerts" id="alerts" aria-live="polite"></section>
 
   <section class="tools">
-    <div class="seg" role="group" aria-label="How tapping works">
-      <button id="modeDay" aria-pressed="true">Tap single days</button>
-      <button id="modeRange" aria-pressed="false">Select a trip</button>
+    <div class="row">
+      <div class="seg" role="group" aria-label="How tapping works">
+        <button id="modeDay" aria-pressed="true">Tap single days</button>
+        <button id="modeRange" aria-pressed="false">Select a trip</button>
+      </div>
+      <button class="btn danger" id="clearAll" aria-expanded="false" aria-controls="clearPanel">Clear all</button>
     </div>
     <div class="legend">
       <span><i class="sw ie"></i>In Ireland</span>
@@ -231,6 +239,14 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
       <span><i class="sw td"></i>Today</span>
     </div>
   </section>
+  <div class="confirm" id="clearPanel" hidden>
+    <p><b>Clear days in Ireland?</b> <span id="clearInfo"></span></p>
+    <div class="row">
+      <button class="btn danger" id="clearYear">Clear this year</button>
+      <button class="btn danger" id="clearEvery">Clear every year</button>
+      <button class="btn" id="clearCancel">Cancel</button>
+    </div>
+  </div>
   <p class="hint" id="hint">Tap a day to mark it as in Ireland, and tap again to mark it outside. To mark several days at once, drag across them (on a phone, press and hold a day first, then drag). Any day you are in Ireland at all counts, including the days you arrive and leave.</p>
 
   <section class="months" id="months" aria-label="Calendar"></section>
@@ -406,7 +422,7 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
     stats.appendChild(statCard("Days left in " + y, Math.max(0, i.left), null, leftSub, { cls: i.left < 0 ? "bad" : "hero" }));
 
     var twoSub = i.prevCounted ? (y - 1) + ": " + i.prev + " · " + y + ": " + i.n
-      : (y - 1) + " had " + i.prev + " days (30 or fewer, so it counts as 0)";
+      : (y - 1) + " had " + i.prev + (i.prev === 1 ? " day" : " days") + " (30 or fewer, so it counts as 0)";
     if (i.n <= EXEMPT && i.n > 0) twoSub += ". " + y + " is at 30 or fewer, so this rule can't apply yet.";
     stats.appendChild(statCard("Two-year total, " + (y - 1) + "–" + String(y).slice(2), i.two, "/ " + state.twoLimit, twoSub,
       { meter: i.two / state.twoLimit * 100, meterBad: i.overTwo, cls: i.overTwo ? "bad" : "" }));
@@ -479,10 +495,45 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
 
   // ---------- toast ----------
   var toastTimer;
-  function toast(msg, good) {
-    var t = $("toast"); t.textContent = msg; t.className = "toast" + (good ? " good" : ""); t.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, good ? 2600 : 6000);
+  function toast(msg, good, undoFn) {
+    var t = $("toast"); t.textContent = ""; t.className = "toast" + (good ? " good" : ""); t.hidden = false;
+    t.appendChild(el("span", null, msg));
+    if (undoFn) {
+      var u = el("button", "undo", "Undo"); u.type = "button";
+      u.addEventListener("click", function () { t.hidden = true; undoFn(); });
+      t.appendChild(u);
+    }
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, undoFn ? 12000 : (good ? 2600 : 6000));
   }
+
+  // ---------- clear all ----------
+  function plural(n) { return n + " day" + (n === 1 ? "" : "s"); }
+  function openClear(open) {
+    $("clearPanel").hidden = !open; $("clearAll").setAttribute("aria-expanded", open ? "true" : "false");
+    if (!open) return;
+    var ny = countYear(state.days, viewYear), all = state.days.size;
+    $("clearYear").textContent = "Clear " + viewYear + " only (" + plural(ny) + ")";
+    $("clearEvery").textContent = "Clear every year (" + plural(all) + ")";
+    $("clearYear").disabled = ny === 0; $("clearEvery").disabled = all === 0;
+    $("clearInfo").textContent = all === 0 ? "There are no days marked yet." : "This removes the days from your phone and computer. You can undo it straight after.";
+  }
+  function clearDays(keys, label) {
+    if (!keys.length) { openClear(false); return; }
+    var before = new Set(state.days);
+    keys.forEach(function (k) { state.days.delete(k); });
+    anchor = rangeEnd = null; updateSel();
+    openClear(false); save(); render();
+    toast("Cleared " + plural(keys.length) + label + ".", true, function () {
+      state.days = before; save(); render(); toast("Restored.", true);
+    });
+  }
+  $("clearAll").addEventListener("click", function () { openClear($("clearPanel").hidden); });
+  $("clearCancel").addEventListener("click", function () { openClear(false); });
+  $("clearYear").addEventListener("click", function () {
+    var pre = viewYear + "-";
+    clearDays(Array.from(state.days).filter(function (k) { return k.lastIndexOf(pre, 0) === 0; }), " from " + viewYear);
+  });
+  $("clearEvery").addEventListener("click", function () { clearDays(Array.from(state.days), " from every year"); });
 
   // ---------- editing ----------
   function applyChange(keys, inIreland) {
@@ -612,9 +663,9 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
   $("modeDay").addEventListener("click", function () { setMode("day"); });
   $("modeRange").addEventListener("click", function () { setMode("range"); });
 
-  $("prevYear").addEventListener("click", function () { viewYear--; render(); });
-  $("nextYear").addEventListener("click", function () { viewYear++; render(); });
-  $("thisYear").addEventListener("click", function () { viewYear = now.getFullYear(); render(); });
+  $("prevYear").addEventListener("click", function () { viewYear--; openClear(false); render(); });
+  $("nextYear").addEventListener("click", function () { viewYear++; openClear(false); render(); });
+  $("thisYear").addEventListener("click", function () { viewYear = now.getFullYear(); openClear(false); render(); });
 
   // limits
   function clampYear(v) { return Math.max(31, Math.min(LEGAL_YEAR - 1, Math.round(v))); }
