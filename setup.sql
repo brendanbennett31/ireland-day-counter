@@ -58,5 +58,5 @@ grant execute on function public.tracker_ping()           to anon;
 
 -- Create the calendar. CHANGE THE PASSCODE HERE:
 insert into public.ireland_tracker (id)
-values (encode(sha256(convert_to('Laragh22', 'UTF8')), 'hex'))
+values (encode(sha256(convert_to('CHANGE-ME-to-your-passcode', 'UTF8')), 'hex'))
 on conflict (id) do nothing;

@@ -12,6 +12,7 @@ Opening it needs only the link and a passcode. No accounts.
 
 1. **Supabase:** create a free project at supabase.com. Open **SQL Editor**, paste in
    `setup.sql`, **change the passcode on the last line**, and run it.
+   Change it only in the SQL Editor. **Never commit your real passcode to this repo**: the repo is public.
 2. **Keys:** in Supabase, open **Project Settings > API Keys**. Copy the Project URL
    and the publishable key (or the legacy `anon` key) into `config.js`.
 3. **Hosting:** in this GitHub repo, go to **Settings > Pages**, set Source to
