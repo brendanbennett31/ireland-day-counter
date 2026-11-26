@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17734a">
+<meta name="robots" content="noindex">
+<title>Ireland Day Counter</title>
+<meta property="og:title" content="Ireland Day Counter">
+<meta property="og:image" content="thumb.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
+<script src="config.js"></script>
+<style>
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+body { padding-top: max(20px, env(safe-area-inset-top, 0px)); }
+[hidden] { display: none !important; }
+/* Layout: a planner's ledger. Summary of the four numbers on top, then the year as twelve month grids. */
+:root {
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --fg: #1d2420;
+  --muted: #5d6862;
+  --line: #dde2de;
+  --ireland: #17734a;
+  --ireland-soft: #dcefe4;
+  --ireland-fg: #ffffff;
+  --over: #c62828;
+  --over-soft: #fde7e5;
+  --warn: #9a6100;
+  --warn-soft: #fff3d6;
+  --select: #2f5fb3;
+  --select-soft: #dfe8f8;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121614; --surface: #1b211e; --fg: #e9eeea; --muted: #a2ada6; --line: #2e3833;
+    --ireland: #3fae78; --ireland-soft: #1f3a2c; --ireland-fg: #0c1a12;
+    --over: #ff6b5e; --over-soft: #3d1c1a; --warn: #f0b44c; --warn-soft: #3a2d12;
+    --select: #7fa6ff; --select-soft: #1f2c47; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1b211e; --fg: #e9eeea; --muted: #a2ada6; --line: #2e3833;
+  --ireland: #3fae78; --ireland-soft: #1f3a2c; --ireland-fg: #0c1a12;
+  --over: #ff6b5e; --over-soft: #3d1c1a; --warn: #f0b44c; --warn-soft: #3a2d12;
+  --select: #7fa6ff; --select-soft: #1f2c47; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-bottom: 120px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; font-weight: 600; }
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--select); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.sync { font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.sync .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.sync.ok .dot { background: var(--ireland); }
+.sync.local .dot { background: var(--warn); }
+
+.yearbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.yearbar .year { font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; min-width: 4.2ch; text-align: center; line-height: 1; }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 10px;
+  padding: 10px 14px; min-height: 44px; cursor: pointer; font-weight: 700;
+}
+.btn:hover { border-color: var(--muted); }
+.btn.icon { width: 44px; padding: 0; font-size: 1.3rem; }
+.btn.primary { background: var(--ireland); border-color: var(--ireland); color: var(--ireland-fg); }
+.btn.danger { background: var(--surface); border-color: var(--over); color: var(--over); }
+.btn.small { min-height: 36px; padding: 6px 12px; font-size: 0.9rem; }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 820px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stat .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+.stat .big { font-family: var(--font-display); font-weight: 800; font-size: 2.3rem; line-height: 1.05; }
+.stat .big small { font-size: 1rem; font-weight: 600; color: var(--muted); }
+.stat .sub { font-size: 0.85rem; color: var(--muted); }
+.stat.hero { border-color: var(--ireland); background: var(--ireland-soft); }
+.stat.bad { border-color: var(--over); background: var(--over-soft); }
+.stat.bad .big { color: var(--over); }
+.meter { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 4px; }
+.meter > span { display: block; height: 100%; background: var(--ireland); border-radius: 4px; }
+.meter.bad > span { background: var(--over); }
+
+.alerts { display: flex; flex-direction: column; gap: 8px; }
+.alert { border-radius: 12px; padding: 12px 14px; border: 1px solid var(--over); background: var(--over-soft); color: var(--fg); display: flex; gap: 10px; align-items: flex-start; }
+.alert b { color: var(--over); }
+.alert .mark { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--over); color: var(--surface); font-weight: 800; display: grid; place-items: center; font-size: 0.9rem; }
+.alert.warn { border-color: var(--warn); background: var(--warn-soft); }
+.alert.warn b { color: var(--warn); }
+.alert.warn .mark { background: var(--warn); }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; padding: 10px 16px; min-height: 44px; cursor: pointer; font-weight: 700; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.hint { color: var(--muted); font-size: 0.92rem; margin: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.85rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 16px; height: 16px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); }
+.sw.ie { background: var(--ireland); border-color: var(--ireland); }
+.sw.ov { background: var(--over); border-color: var(--over); }
+.sw.td { box-shadow: inset 0 0 0 2px var(--fg); }
+
+.months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 980px) { .months { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .months { grid-template-columns: minmax(0, 1fr); } }
+.month { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
+.month header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.month header .count { font-size: 0.85rem; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.dow { font-size: 0.72rem; text-align: center; color: var(--muted); font-weight: 700; padding-bottom: 2px; }
+.day {
+  aspect-ratio: 1 / 1; max-width: 100%; min-height: 36px; border: 0; border-radius: 8px;
+  background: transparent; cursor: pointer; font-weight: 700; font-size: 0.95rem;
+  display: grid; place-items: center; position: relative; font-variant-numeric: tabular-nums;
+}
+.day:hover { background: var(--line); }
+.day.ie { background: var(--ireland); color: var(--ireland-fg); }
+.day.ie.over { background: var(--over); color: #fff; }
+.day.today { box-shadow: inset 0 0 0 2px var(--fg); }
+.day.sel { background: var(--select-soft); color: var(--fg); box-shadow: inset 0 0 0 2px var(--select); }
+.day.sel.ie { background: var(--select); color: #fff; }
+.day.anchor { box-shadow: inset 0 0 0 3px var(--select); }
+.day.blank { visibility: hidden; pointer-events: none; }
+
+.actionbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  background: var(--surface); border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 24px rgba(0,0,0,0.12);
+  padding-top: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.actionbar .inner { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+.actionbar .what { font-weight: 700; }
+.actionbar .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 30;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  width: min(560px, calc(100% - 32px));
+  background: var(--over); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 700;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.25);
+}
+.toast.good { background: var(--fg); color: var(--bg); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.panel > summary { cursor: pointer; padding: 14px 16px; font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.panel > summary::-webkit-details-marker { display: none; }
+.panel > summary::after { content: "+"; font-size: 1.4rem; color: var(--muted); }
+.panel[open] > summary::after { content: "−"; }
+.panel .body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+.panel p, .panel li { max-width: 68ch; }
+.panel ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+.setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.setting:first-child { border-top: 0; }
+.setting .txt { min-width: 0; flex: 1 1 260px; }
+.setting .txt b { display: block; }
+.setting .txt span { color: var(--muted); font-size: 0.9rem; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.stepper input { width: 4.5em; min-height: 44px; text-align: center; font: inherit; font-weight: 700; font-size: 1.1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.fine { font-size: 0.85rem; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .day { transition: background-color .12s ease; }
+  .meter > span { transition: width .25s ease; }
+}
+
+.lock { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: grid; place-items: center;
+  padding: max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.lock form { width: min(420px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.lock svg { width: 48px; height: 48px; color: var(--ireland); }
+.lock input { min-height: 48px; font: inherit; font-size: 1.1rem; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); }
+.lock .err { min-height: 1.4em; color: var(--over); font-weight: 700; margin: 0; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Ireland Day Counter</h1>
+      <div class="sync" id="sync"><span class="dot"></span><span id="syncText">Connecting…</span></div>
+    </div>
+    <div class="yearbar">
+      <button class="btn icon" id="prevYear" aria-label="Previous year">‹</button>
+      <div class="year num" id="yearLabel" aria-live="polite">2026</div>
+      <button class="btn icon" id="nextYear" aria-label="Next year">›</button>
+      <button class="btn small" id="thisYear">This year</button>
+    </div>
+  </header>
+
+  <section class="stats" id="stats" aria-label="Summary"></section>
+  <section class="alerts" id="alerts" aria-live="polite"></section>
+
+  <section class="tools">
+    <div class="seg" role="group" aria-label="How tapping works">
+      <button id="modeDay" aria-pressed="true">Tap single days</button>
+      <button id="modeRange" aria-pressed="false">Select a trip</button>
+    </div>
+    <div class="legend">
+      <span><i class="sw ie"></i>In Ireland</span>
+      <span><i class="sw"></i>Outside Ireland</span>
+      <span><i class="sw ov"></i>Over a limit</span>
+      <span><i class="sw td"></i>Today</span>
+    </div>
+  </section>
+  <p class="hint" id="hint">Tap a day to mark it as in Ireland. Tap it again to mark it as outside Ireland. Any day you are in Ireland at all counts, including the days you arrive and leave.</p>
+
+  <section class="months" id="months" aria-label="Calendar"></section>
+
+  <details class="panel" id="settingsPanel">
+    <summary>My limits</summary>
+    <div class="body">
+      <div>
+        <div class="setting">
+          <div class="txt"><b>Most days in one calendar year</b><span id="yrNote"></span></div>
+          <div class="stepper">
+            <button class="btn icon" data-step="year" data-d="-1" aria-label="Lower yearly limit">−</button>
+            <input id="yearLimit" type="number" inputmode="numeric" min="31" max="182" aria-label="Yearly limit">
+            <button class="btn icon" data-step="year" data-d="1" aria-label="Raise yearly limit">+</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="txt"><b>Most days over two years (this year + last year)</b><span id="twoNote"></span></div>
+          <div class="stepper">
+            <button class="btn icon" data-step="two" data-d="-1" aria-label="Lower two-year limit">−</button>
+            <input id="twoLimit" type="number" inputmode="numeric" min="61" max="279" aria-label="Two-year limit">
+            <button class="btn icon" data-step="two" data-d="1" aria-label="Raise two-year limit">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="row"><button class="btn small" id="resetLimits">Reset to 180 and 279</button></div>
+    </div>
+  </details>
+
+  <details class="panel">
+    <summary>How the counting works</summary>
+    <div class="body">
+      <ul>
+        <li><b>A day counts if you are in Ireland at any point in it.</b> Even a few minutes. Arrival and departure days both count.</li>
+        <li><b>One-year rule.</b> 183 days or more in a calendar year (1 January to 31 December) makes you tax resident for that year. Your own limit sits below that line.</li>
+        <li><b>Two-year rule.</b> 280 days or more across this year and last year combined also makes you resident for this year.</li>
+        <li><b>The 30-day exception.</b> A year with 30 days or fewer in Ireland counts as zero for the two-year rule. So 30 days or fewer this year is always safe under that rule, and a year of 30 days or fewer doesn't eat into the next year's allowance.</li>
+        <li><b>Why next year matters.</b> Every day this year also counts toward next year's two-year total. More days now means fewer available next year.</li>
+      </ul>
+      <p class="fine">This is a planning aid based on Revenue's published day-count tests. It isn't tax advice. Residence can also depend on things outside a day count, so check anything important with a tax advisor.</p>
+    </div>
+  </details>
+
+  <details class="panel">
+    <summary>Backup</summary>
+    <div class="body">
+      <p class="hint">Your days save automatically. A backup file is a spare copy you can keep yourself.</p>
+      <div class="row">
+        <button class="btn small" id="dlCsv">Download list of days (.csv)</button>
+        <button class="btn small" id="dlJson">Download backup (.json)</button>
+        <label class="btn small" for="restoreFile" style="display:inline-flex;align-items:center">Restore from backup</label>
+        <input id="restoreFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p class="fine" id="backupMsg"></p>
+      <div class="row"><button class="btn small danger" id="forget">Sign this device out</button></div>
+    </div>
+  </details>
+</div>
+
+<div class="lock" id="lock" hidden>
+  <form id="lockForm" autocomplete="on">
+    <svg viewBox="-100 -95 200 200" aria-hidden="true"><defs><path id="h" d="M0 0 C -6 -14 -40 -24 -40 -50 C -40 -68 -22 -76 -10 -68 C -4 -64 0 -58 0 -54 C 0 -58 4 -64 10 -68 C 22 -76 40 -68 40 -50 C 40 -24 6 -14 0 0 Z"/></defs><g fill="currentColor"><path d="M-4 0 Q -2 42 18 86 L 26 83 Q 6 40 4 0 Z"/><use href="#h" transform="translate(0,-3)"/><use href="#h" transform="rotate(120) translate(0,-3)"/><use href="#h" transform="rotate(240) translate(0,-3)"/></g></svg>
+    <h1>Ireland Day Counter</h1>
+    <p class="hint" style="color:var(--muted);margin:0">Enter the passcode to open your calendar. This device will remember it, so you only do this once.</p>
+    <label for="lockInput" style="font-weight:700">Passcode</label>
+    <input id="lockInput" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false">
+    <p class="err" id="lockErr" role="alert"></p>
+    <button class="btn primary" id="lockBtn" type="submit">Open my calendar</button>
+  </form>
+</div>
+<div class="actionbar" id="actionbar" hidden>
+  <div class="inner">
+    <div class="what" id="selText">Tap the first day of the trip</div>
+    <div class="btns">
+      <button class="btn primary" id="markIn" disabled>Mark in Ireland</button>
+      <button class="btn" id="markOut" disabled>Mark outside Ireland</button>
+      <button class="btn" id="cancelSel">Cancel</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+  var LEGAL_YEAR = 183, LEGAL_TWO = 280, EXEMPT = 30;
+  var DEFAULT_YEAR = 180, DEFAULT_TWO = 279;
+  var LS_KEY = "ireland-days-v1";
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var MON_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  var state = { days: new Set(), yearLimit: DEFAULT_YEAR, twoLimit: DEFAULT_TWO };
+  var now = new Date();
+  var todayKey = key(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  var viewYear = now.getFullYear();
+  var mode = "day";
+  var anchor = null, rangeEnd = null;
+
+  // ---------- date helpers ----------
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function key(y, m, d) { return y + "-" + pad(m) + "-" + pad(d); }
+  function parse(k) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function toKey(dt) { return key(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()); }
+  function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+  function fmt(k) { var d = parse(k); return d.getDate() + " " + MON_SHORT[d.getMonth()] + " " + d.getFullYear(); }
+  function rangeKeys(a, b) {
+    var s = parse(a < b ? a : b), e = parse(a < b ? b : a), out = [];
+    for (var d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) out.push(toKey(d));
+    return out;
+  }
+
+  // ---------- rules ----------
+  function countYear(days, y) {
+    var n = 0, pre = y + "-";
+    days.forEach(function (k) { if (k.lastIndexOf(pre, 0) === 0) n++; });
+    return n;
+  }
+  function adj(n) { return n > EXEMPT ? n : 0; }
+  function yearInfo(days, y) {
+    var n = countYear(days, y), prev = countYear(days, y - 1);
+    var two = adj(prev) + n;
+    var yearLeft = state.yearLimit - n;
+    var twoLeft = Math.max(state.twoLimit - adj(prev), EXEMPT) - n;
+    return {
+      year: y, n: n, prev: prev, two: two, prevCounted: prev > EXEMPT,
+      yearLeft: yearLeft, twoLeft: twoLeft, left: Math.min(yearLeft, twoLeft),
+      binding: yearLeft <= twoLeft ? "year" : "two",
+      overYear: n > state.yearLimit,
+      overTwo: n > EXEMPT && two > state.twoLimit,
+      legalYear: n >= LEGAL_YEAR,
+      legalTwo: n > EXEMPT && two >= LEGAL_TWO
+    };
+  }
+  function problems(days, y) {
+    var i = yearInfo(days, y), out = [];
+    if (i.overYear) out.push({ y: y, kind: "year", text: y + ": " + i.n + " days in Ireland. Your yearly limit is " + state.yearLimit + (i.legalYear ? ", and 183 or more makes you tax resident." : ".") });
+    if (i.overTwo) out.push({ y: y, kind: "two", text: (y - 1) + " + " + y + ": " + i.two + " days combined. Your two-year limit is " + state.twoLimit + (i.legalTwo ? ", and 280 or more makes you tax resident." : ".") });
+    return out;
+  }
+
+  // ---------- render ----------
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function statCard(label, big, of, sub, opts) {
+    opts = opts || {};
+    var c = el("div", "stat" + (opts.cls ? " " + opts.cls : ""));
+    c.appendChild(el("div", "label", label));
+    var b = el("div", "big num"); b.textContent = big;
+    if (of) { var s = el("small", null, " " + of); b.appendChild(s); }
+    c.appendChild(b);
+    if (opts.meter != null) {
+      var m = el("div", "meter" + (opts.meterBad ? " bad" : "")); var f = el("span");
+      f.style.width = Math.max(0, Math.min(100, opts.meter)) + "%"; m.appendChild(f); c.appendChild(m);
+    }
+    if (sub) c.appendChild(el("div", "sub", sub));
+    return c;
+  }
+
+  function render() {
+    var y = viewYear, i = yearInfo(state.days, y), nx = yearInfo(state.days, y + 1);
+    $("yearLabel").textContent = y;
+
+    var stats = $("stats"); stats.textContent = "";
+    stats.appendChild(statCard("Days in Ireland, " + y, i.n, "/ " + state.yearLimit,
+      (LEGAL_YEAR - i.n > 0 ? (LEGAL_YEAR - i.n) + " below the legal line of 183" : "At or over the legal line of 183"),
+      { meter: i.n / state.yearLimit * 100, meterBad: i.overYear, cls: i.overYear ? "bad" : "" }));
+
+    var leftSub;
+    if (i.left < 0) leftSub = "Over by " + (-i.left) + ". Remove days to get back under.";
+    else if (i.binding === "two") leftSub = "Limited by the two-year rule (" + (y - 1) + " had " + i.prev + " days)";
+    else leftSub = "Limited by your yearly limit";
+    stats.appendChild(statCard("Days left in " + y, Math.max(0, i.left), null, leftSub, { cls: i.left < 0 ? "bad" : "hero" }));
+
+    var twoSub = i.prevCounted ? (y - 1) + ": " + i.prev + " · " + y + ": " + i.n
+      : (y - 1) + " had " + i.prev + " days (30 or fewer, so it counts as 0)";
+    if (i.n <= EXEMPT && i.n > 0) twoSub += ". " + y + " is at 30 or fewer, so this rule can't apply yet.";
+    stats.appendChild(statCard("Two-year total, " + (y - 1) + "–" + String(y).slice(2), i.two, "/ " + state.twoLimit, twoSub,
+      { meter: i.two / state.twoLimit * 100, meterBad: i.overTwo, cls: i.overTwo ? "bad" : "" }));
+
+    var nxSub = nx.n > 0 ? nx.n + " already planned in " + (y + 1) : (nx.binding === "two" ? "Reduced by days in " + y : "Full yearly allowance");
+    stats.appendChild(statCard("Available in " + (y + 1), Math.max(0, nx.left), null, nxSub, { cls: nx.left < 0 ? "bad" : "" }));
+
+    // alerts
+    var al = $("alerts"); al.textContent = "";
+    var list = problems(state.days, y).concat(problems(state.days, y + 1));
+    list.forEach(function (p) {
+      var a = el("div", "alert"); a.appendChild(el("span", "mark", "!"));
+      var t = el("div"); var b = el("b", null, "Over your limit. "); t.appendChild(b); t.appendChild(document.createTextNode(p.text));
+      if (p.y === y + 1 && p.kind === "two") t.appendChild(document.createTextNode(" Days you plan in " + y + " count toward this."));
+      a.appendChild(t); al.appendChild(a);
+    });
+    if (!list.length && i.left >= 0 && i.left <= 10 && i.n > 0) {
+      var w = el("div", "alert warn"); w.appendChild(el("span", "mark", "!"));
+      var wt = el("div"); wt.appendChild(el("b", null, "Getting close. ")); wt.appendChild(document.createTextNode("Only " + i.left + " day" + (i.left === 1 ? "" : "s") + " left in " + y + "."));
+      w.appendChild(wt); al.appendChild(w);
+    }
+
+    renderMonths(y, i);
+    renderSettings();
+  }
+
+  function renderMonths(y, info) {
+    // which days in Ireland are over a limit (by running count through the year)
+    var over = new Set(), run = 0, adjPrev = adj(info.prev);
+    var sel = new Set();
+    if (anchor) (rangeEnd ? rangeKeys(anchor, rangeEnd) : [anchor]).forEach(function (k) { sel.add(k); });
+    var wrap = $("months"); wrap.textContent = "";
+    for (var m = 1; m <= 12; m++) {
+      var box = el("article", "month");
+      var hd = el("header"); hd.appendChild(el("h3", null, MONTHS[m - 1]));
+      var mc = 0;
+      var g = el("div", "grid");
+      ["M","T","W","T","F","S","S"].forEach(function (d) { g.appendChild(el("div", "dow", d)); });
+      var first = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+      for (var b = 0; b < first; b++) g.appendChild(el("span", "day blank"));
+      var dim = daysInMonth(y, m);
+      for (var d = 1; d <= dim; d++) {
+        var k = key(y, m, d), ie = state.days.has(k);
+        var btn = el("button", "day", String(d));
+        btn.type = "button"; btn.dataset.k = k;
+        if (ie) {
+          run++; mc++;
+          btn.classList.add("ie");
+          if (run > state.yearLimit || (run > EXEMPT && adjPrev + run > state.twoLimit)) { btn.classList.add("over"); over.add(k); }
+        }
+        if (k === todayKey) btn.classList.add("today");
+        if (sel.has(k)) btn.classList.add("sel");
+        if (k === anchor && !rangeEnd) btn.classList.add("anchor");
+        btn.setAttribute("aria-label", d + " " + MONTHS[m - 1] + " " + y + ", " + (ie ? "in Ireland" : "outside Ireland") + (over.has(k) ? ", over limit" : ""));
+        btn.setAttribute("aria-pressed", ie ? "true" : "false");
+        g.appendChild(btn);
+      }
+      hd.appendChild(el("span", "count num", mc ? mc + " day" + (mc === 1 ? "" : "s") + " in Ireland" : ""));
+      box.appendChild(hd); box.appendChild(g); wrap.appendChild(box);
+    }
+  }
+
+  function renderSettings() {
+    var yl = $("yearLimit"), tl = $("twoLimit");
+    if (document.activeElement !== yl) yl.value = state.yearLimit;
+    if (document.activeElement !== tl) tl.value = state.twoLimit;
+    $("yrNote").textContent = "Legal line is 183. Your buffer: " + (LEGAL_YEAR - state.yearLimit) + " day" + (LEGAL_YEAR - state.yearLimit === 1 ? "" : "s") + ".";
+    $("twoNote").textContent = "Legal line is 280. Your buffer: " + (LEGAL_TWO - state.twoLimit) + " day" + (LEGAL_TWO - state.twoLimit === 1 ? "" : "s") + ".";
+  }
+
+  // ---------- toast ----------
+  var toastTimer;
+  function toast(msg, good) {
+    var t = $("toast"); t.textContent = msg; t.className = "toast" + (good ? " good" : ""); t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, good ? 2600 : 6000);
+  }
+
+  // ---------- editing ----------
+  function applyChange(keys, inIreland) {
+    var before = new Set(state.days);
+    var next = new Set(state.days);
+    keys.forEach(function (k) { if (inIreland) next.add(k); else next.delete(k); });
+    // warn about any limit newly broken in an affected year (or the year after)
+    var years = new Set();
+    keys.forEach(function (k) { var yy = +k.slice(0, 4); years.add(yy); years.add(yy + 1); });
+    var newProblems = [];
+    years.forEach(function (yy) {
+      var was = problems(before, yy).map(function (p) { return p.kind; });
+      problems(next, yy).forEach(function (p) { if (was.indexOf(p.kind) < 0) newProblems.push(p); });
+    });
+    state.days = next;
+    save();
+    render();
+    if (newProblems.length) toast("Warning: " + newProblems[0].text);
+  }
+
+  $("months").addEventListener("click", function (e) {
+    var b = e.target.closest("button.day"); if (!b) return;
+    var k = b.dataset.k;
+    if (mode === "day") { applyChange([k], !state.days.has(k)); return; }
+    if (!anchor || rangeEnd) { anchor = k; rangeEnd = null; }
+    else { rangeEnd = k; }
+    updateSel(); render();
+  });
+
+  function updateSel() {
+    var bar = $("actionbar"), t = $("selText");
+    bar.hidden = mode !== "range";
+    var ready = !!(anchor && rangeEnd);
+    $("markIn").disabled = !ready; $("markOut").disabled = !ready;
+    if (!anchor) t.textContent = "Tap the first day of the trip";
+    else if (!rangeEnd) t.textContent = "From " + fmt(anchor) + ". Now tap the last day (use ‹ › to change year).";
+    else {
+      var ks = rangeKeys(anchor, rangeEnd);
+      t.textContent = fmt(ks[0]) + " to " + fmt(ks[ks.length - 1]) + " · " + ks.length + " day" + (ks.length === 1 ? "" : "s");
+    }
+  }
+  function clearSel() { anchor = null; rangeEnd = null; updateSel(); render(); }
+  $("markIn").addEventListener("click", function () { var ks = rangeKeys(anchor, rangeEnd); anchor = rangeEnd = null; updateSel(); applyChange(ks, true); });
+  $("markOut").addEventListener("click", function () { var ks = rangeKeys(anchor, rangeEnd); anchor = rangeEnd = null; updateSel(); applyChange(ks, false); });
+  $("cancelSel").addEventListener("click", clearSel);
+
+  function setMode(m) {
+    mode = m;
+    $("modeDay").setAttribute("aria-pressed", m === "day" ? "true" : "false");
+    $("modeRange").setAttribute("aria-pressed", m === "range" ? "true" : "false");
+    $("hint").textContent = m === "day"
+      ? "Tap a day to mark it as in Ireland. Tap it again to mark it as outside Ireland. Any day you are in Ireland at all counts, including the days you arrive and leave."
+      : "Tap the day you arrive, then the day you leave. Both days count. Then choose In Ireland or Outside Ireland at the bottom of the screen.";
+    anchor = rangeEnd = null; updateSel(); render();
+  }
+  $("modeDay").addEventListener("click", function () { setMode("day"); });
+  $("modeRange").addEventListener("click", function () { setMode("range"); });
+
+  $("prevYear").addEventListener("click", function () { viewYear--; render(); });
+  $("nextYear").addEventListener("click", function () { viewYear++; render(); });
+  $("thisYear").addEventListener("click", function () { viewYear = now.getFullYear(); render(); });
+
+  // limits
+  function clampYear(v) { return Math.max(31, Math.min(LEGAL_YEAR - 1, Math.round(v))); }
+  function clampTwo(v) { return Math.max(61, Math.min(LEGAL_TWO - 1, Math.round(v))); }
+  function setLimits(yl, tl) {
+    if (yl === state.yearLimit && tl === state.twoLimit) return;
+    state.yearLimit = yl; state.twoLimit = tl; save(); render();
+  }
+  document.querySelectorAll("[data-step]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var d = +b.dataset.d;
+      if (b.dataset.step === "year") setLimits(clampYear(state.yearLimit + d), state.twoLimit);
+      else setLimits(state.yearLimit, clampTwo(state.twoLimit + d));
+    });
+  });
+  $("yearLimit").addEventListener("change", function (e) { var v = parseInt(e.target.value, 10); setLimits(isNaN(v) ? state.yearLimit : clampYear(v), state.twoLimit); e.target.value = state.yearLimit; });
+  $("twoLimit").addEventListener("change", function (e) { var v = parseInt(e.target.value, 10); setLimits(state.yearLimit, isNaN(v) ? state.twoLimit : clampTwo(v)); e.target.value = state.twoLimit; });
+  $("resetLimits").addEventListener("click", function () { setLimits(DEFAULT_YEAR, DEFAULT_TWO); toast("Limits reset to 180 and 279.", true); });
+
+  // ---------- persistence ----------
+  function serial() {
+    return { days: Array.from(state.days).sort(), yearLimit: state.yearLimit, twoLimit: state.twoLimit, updatedAt: new Date().toISOString() };
+  }
+  function load(obj) {
+    if (!obj || typeof obj !== "object") return false;
+    var ok = /^\d{4}-\d{2}-\d{2}$/;
+    var days = Array.isArray(obj.days) ? obj.days.filter(function (k) { return typeof k === "string" && ok.test(k); }) : [];
+    state.days = new Set(days);
+    if (typeof obj.yearLimit === "number") state.yearLimit = clampYear(obj.yearLimit);
+    if (typeof obj.twoLimit === "number") state.twoLimit = clampTwo(obj.twoLimit);
+    return true;
+  }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function saveLocal(data) { lsSet(LS_KEY, JSON.stringify(data)); }
+  function readLocal() { try { var s = lsGet(LS_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+
+  var CFG = window.TRACKER_CONFIG || {};
+  var configured = /^https:\/\/.+\.supabase\.co\/?$/.test(CFG.supabaseUrl || "") && !!CFG.supabaseKey && CFG.supabaseKey.indexOf("PASTE") < 0;
+  var CODE_KEY = "ireland-days-passcode";
+  var code = lsGet(CODE_KEY);
+  var dirty = false, writing = false, writeTimer = null, connected = false;
+
+  function setSync(cls, text) { var s = $("sync"); s.className = "sync " + (cls || ""); $("syncText").textContent = text; }
+
+  function rpc(fn, body) {
+    var headers = { "Content-Type": "application/json", "apikey": CFG.supabaseKey };
+    if (CFG.supabaseKey.indexOf("eyJ") === 0) headers.Authorization = "Bearer " + CFG.supabaseKey;
+    return fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
+      method: "POST", headers: headers, body: JSON.stringify(body), cache: "no-store"
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { var e = new Error("HTTP " + r.status + " " + t); e.status = r.status; throw e; });
+      return r.json();
+    });
+  }
+
+  function save() {
+    saveLocal(serial());
+    if (!connected) { if (configured && code) setSync("local", "Not saved online yet. Will retry when you're back online."); return; }
+    dirty = true; setSync("", "Saving…");
+    clearTimeout(writeTimer); writeTimer = setTimeout(flush, 600);
+  }
+  function flush() {
+    if (!connected || writing || !dirty) return;
+    writing = true; dirty = false;
+    rpc("tracker_save", { p_code: code, p_data: serial() }).then(function (ok) {
+      writing = false;
+      if (ok !== true) { lockOut("That passcode no longer works. Please enter it again."); return; }
+      if (dirty) flush(); else setSync("ok", "Saved · same on phone and computer");
+    }, function () {
+      writing = false; dirty = true;
+      setSync("local", "Couldn't save online. Your changes are kept on this device and will retry.");
+    });
+  }
+
+  function pull(isFirst) {
+    if (!code || writing || dirty) return Promise.resolve();
+    return rpc("tracker_get", { p_code: code }).then(function (data) {
+      if (data === null) { lockOut(isFirst ? "That passcode isn't right. Check it and try again." : "That passcode no longer works. Please enter it again."); return false; }
+      var wasConnected = connected;
+      connected = true; hideLock();
+      var remoteEmpty = !data || !Array.isArray(data.days);
+      if (remoteEmpty) {
+        // brand-new online copy: upload whatever this device has
+        dirty = true; flush();
+      } else if (!dirty && !writing) {
+        load(data); saveLocal(serial()); render();
+        setSync("ok", "Synced · same on phone and computer");
+      }
+      if (!wasConnected && dirty) flush();
+      return true;
+    }, function () {
+      if (isFirst && !connected) { hideLock(); }
+      setSync("local", "Can't reach your saved days right now. Showing this device's copy.");
+    });
+  }
+
+  // passcode screen
+  function showLock(msg) {
+    $("lock").hidden = false; $("lockErr").textContent = msg || "";
+    setTimeout(function () { try { $("lockInput").focus(); } catch (e) {} }, 50);
+  }
+  function hideLock() { $("lock").hidden = true; }
+  function lockOut(msg) { connected = false; code = null; lsSet(CODE_KEY, null); setSync("local", "Locked"); showLock(msg); }
+  $("lockForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = $("lockInput").value.trim();
+    if (!v) { $("lockErr").textContent = "Type the passcode first."; return; }
+    $("lockBtn").disabled = true; $("lockErr").textContent = "Checking…";
+    code = v;
+    rpc("tracker_get", { p_code: v }).then(function (data) {
+      $("lockBtn").disabled = false;
+      if (data === null) { code = null; $("lockErr").textContent = "That passcode isn't right. Check it and try again."; return; }
+      lsSet(CODE_KEY, v); $("lockInput").value = "";
+      pull(true);
+    }, function () {
+      $("lockBtn").disabled = false; code = null;
+      $("lockErr").textContent = "Can't reach the server. Check your internet connection and try again.";
+    });
+  });
+  $("forget").addEventListener("click", function () {
+    lsSet(CODE_KEY, null); lsSet(LS_KEY, null); code = null; connected = false;
+    state.days = new Set(); state.yearLimit = DEFAULT_YEAR; state.twoLimit = DEFAULT_TWO; render();
+    showLock("This device is signed out. Your days are still saved online.");
+  });
+
+  // start: local copy first so the page is useful immediately
+  load(readLocal());
+  render();
+  if (!configured) {
+    setSync("local", "Saved on this device only (online sync isn't set up yet)");
+    $("forget").hidden = true;
+  } else if (!code) {
+    showLock("");
+  } else {
+    setSync("", "Connecting…");
+    pull(true);
+  }
+  function refresh() { if (configured && code && document.visibilityState === "visible") { if (dirty && connected) flush(); else if (!connected) pull(false); else pull(false); } }
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("online", refresh);
+  window.addEventListener("focus", refresh);
+  setInterval(refresh, 60000);
+
+  // ---------- backup ----------
+  function stamp() { return todayKey; }
+  function download(filename, text, type) {
+    var blob = new Blob([text], { type: type });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    $("backupMsg").textContent = "Downloaded " + filename + ".";
+  }
+  $("dlCsv").addEventListener("click", function () {
+    var rows = ["date,weekday,year"];
+    var wd = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    Array.from(state.days).sort().forEach(function (k) { rows.push(k + "," + wd[parse(k).getDay()] + "," + k.slice(0, 4)); });
+    download("ireland-days-" + stamp() + ".csv", rows.join("\n") + "\n", "text/csv");
+  });
+  $("dlJson").addEventListener("click", function () { download("ireland-days-backup-" + stamp() + ".json", JSON.stringify(serial(), null, 2), "application/json"); });
+  $("restoreFile").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var obj = JSON.parse(r.result);
+        if (!Array.isArray(obj.days)) throw new Error("no days");
+        load(obj); save(); render();
+        $("backupMsg").textContent = "Restored " + state.days.size + " days from " + f.name + ".";
+      } catch (err) { $("backupMsg").textContent = "That file isn't a backup from this page."; }
+      e.target.value = "";
+    };
+    r.readAsText(f);
+  });
+})();
+</script>
+</body>
+</html>
