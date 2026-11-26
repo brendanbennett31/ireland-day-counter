@@ -9,7 +9,9 @@
 <meta property="og:title" content="Ireland Day Counter">
 <meta property="og:image" content="https://brendanbennett31.github.io/ireland-day-counter/thumb.png">
 <meta property="og:description" content="Plan days in Ireland against the 183-day and 280-day residency tests.">
+<link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
@@ -134,6 +136,10 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; justify-conten
   display: grid; place-items: center; position: relative; font-variant-numeric: tabular-nums;
 }
 .day:hover { background: var(--line); }
+.day { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.day.drag { background: var(--select); color: #fff; box-shadow: inset 0 0 0 2px var(--select); }
+.day.drag.drag-out { background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 2px var(--select); text-decoration: line-through; }
+body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; user-select: none; }
 .day.ie { background: var(--ireland); color: var(--ireland-fg); }
 .day.ie.over { background: var(--over); color: #fff; }
 .day.today { box-shadow: inset 0 0 0 2px var(--fg); }
@@ -225,7 +231,7 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; justify-conten
       <span><i class="sw td"></i>Today</span>
     </div>
   </section>
-  <p class="hint" id="hint">Tap a day to mark it as in Ireland. Tap it again to mark it as outside Ireland. Any day you are in Ireland at all counts, including the days you arrive and leave.</p>
+  <p class="hint" id="hint">Tap a day to mark it as in Ireland, and tap again to mark it outside. To mark several days at once, drag across them (on a phone, press and hold a day first, then drag). Any day you are in Ireland at all counts, including the days you arrive and leave.</p>
 
   <section class="months" id="months" aria-label="Calendar"></section>
 
@@ -497,7 +503,78 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; justify-conten
     if (newProblems.length) toast("Warning: " + newProblems[0].text);
   }
 
+  // ---------- drag across days ----------
+  // Mouse: press and drag. Touch: press and hold a moment, then drag (a quick swipe still scrolls).
+  var drag = null, suppressClick = false, HOLD_MS = 300;
+  function dayAt(x, y) {
+    var t = document.elementFromPoint(x, y);
+    var b = t && t.closest ? t.closest("button.day") : null;
+    return b && b.dataset.k ? b.dataset.k : null;
+  }
+  function paintPreview() {
+    var sel = drag && drag.active ? new Set(rangeKeys(drag.start, drag.cur)) : null;
+    document.querySelectorAll("#months button.day").forEach(function (b) {
+      var on = sel ? sel.has(b.dataset.k) : false;
+      b.classList.toggle("drag", on);
+      if (on) b.classList.toggle("drag-out", drag.adding === false);
+    });
+  }
+  function startDrag() {
+    if (!drag) return;
+    drag.active = true;
+    document.body.classList.add("dragging");
+    if (drag.type === "touch" && navigator.vibrate) { try { navigator.vibrate(15); } catch (e) {} }
+    paintPreview();
+  }
+  function endDrag(commit) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    clearTimeout(d.timer);
+    document.body.classList.remove("dragging");
+    if (!d.active) { paintPreview(); return; }
+    suppressClick = true; setTimeout(function () { suppressClick = false; }, 400);
+    paintPreview();
+    if (!commit) return;
+    if (mode === "day") {
+      applyChange(rangeKeys(d.start, d.cur), d.adding);
+    } else {
+      anchor = d.start < d.cur ? d.start : d.cur;
+      rangeEnd = d.start < d.cur ? d.cur : d.start;
+      updateSel(); render();
+    }
+  }
+  $("months").addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    var b = e.target.closest("button.day"); if (!b) return;
+    var k = b.dataset.k;
+    suppressClick = false;
+    drag = { id: e.pointerId, type: e.pointerType, start: k, cur: k, active: false,
+             adding: !state.days.has(k), x: e.clientX, y: e.clientY, timer: null };
+    if (e.pointerType !== "mouse") drag.timer = setTimeout(startDrag, HOLD_MS);
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.active) {
+      if (drag.type !== "mouse") {
+        // finger moved before the hold finished: it's a scroll, not a drag
+        if (Math.abs(e.clientX - drag.x) > 8 || Math.abs(e.clientY - drag.y) > 8) { clearTimeout(drag.timer); drag = null; }
+        return;
+      }
+      var k0 = dayAt(e.clientX, e.clientY);
+      if (k0 && k0 !== drag.start) { drag.cur = k0; startDrag(); }
+      return;
+    }
+    var k = dayAt(e.clientX, e.clientY);
+    if (k && k !== drag.cur) { drag.cur = k; paintPreview(); }
+  });
+  document.addEventListener("pointerup", function (e) { if (drag && e.pointerId === drag.id) endDrag(true); });
+  document.addEventListener("pointercancel", function (e) { if (drag && e.pointerId === drag.id) endDrag(false); });
+  // while dragging with a finger, stop the page from scrolling
+  document.addEventListener("touchmove", function (e) { if (drag && drag.active) e.preventDefault(); }, { passive: false });
+  $("months").addEventListener("contextmenu", function (e) { if (e.target.closest("button.day")) e.preventDefault(); });
+
   $("months").addEventListener("click", function (e) {
+    if (suppressClick) { suppressClick = false; return; }
     var b = e.target.closest("button.day"); if (!b) return;
     var k = b.dataset.k;
     if (mode === "day") { applyChange([k], !state.days.has(k)); return; }
@@ -528,8 +605,8 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; justify-conten
     $("modeDay").setAttribute("aria-pressed", m === "day" ? "true" : "false");
     $("modeRange").setAttribute("aria-pressed", m === "range" ? "true" : "false");
     $("hint").textContent = m === "day"
-      ? "Tap a day to mark it as in Ireland. Tap it again to mark it as outside Ireland. Any day you are in Ireland at all counts, including the days you arrive and leave."
-      : "Tap the day you arrive, then the day you leave. Both days count. Then choose In Ireland or Outside Ireland at the bottom of the screen.";
+      ? "Tap a day to mark it as in Ireland, and tap again to mark it outside. To mark several days at once, drag across them (on a phone, press and hold a day first, then drag). Any day you are in Ireland at all counts, including the days you arrive and leave."
+      : "Tap the day you arrive, then the day you leave, or drag from one to the other (on a phone, press and hold first). Both days count. Then choose In Ireland or Outside Ireland at the bottom of the screen.";
     anchor = rangeEnd = null; updateSel(); render();
   }
   $("modeDay").addEventListener("click", function () { setMode("day"); });
