@@ -94,7 +94,7 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; justify-conten
 .stat .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
 .stat .big { font-family: var(--font-display); font-weight: 800; font-size: 2.3rem; line-height: 1.05; }
 .stat .big small { font-size: 1rem; font-weight: 600; color: var(--muted); }
-.stat .sub { font-size: 0.85rem; color: var(--muted); }
+.stat .sub { font-size: 0.85rem; line-height: 1.4; color: var(--muted); min-height: calc(3 * 1.4em); }
 .stat.hero { border-color: var(--ireland); background: var(--ireland-soft); }
 .stat.bad { border-color: var(--over); background: var(--over-soft); }
 .stat.bad .big { color: var(--over); }
@@ -107,6 +107,10 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; justify-conten
 .alert b { color: var(--over); }
 .alert .mark { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--over); color: var(--surface); font-weight: 800; display: grid; place-items: center; font-size: 0.9rem; }
 .alert.warn { border-color: var(--warn); background: var(--warn-soft); }
+.alert.ok { border-color: var(--line); background: var(--surface); }
+.alert.ok b { color: var(--ireland); }
+.alert.ok .mark { background: var(--ireland); }
+@media (max-width: 700px) { .alert { min-height: calc(2 * 1.5em + 26px); } }
 .alert.warn b { color: var(--warn); }
 .alert.warn .mark { background: var(--warn); }
 
@@ -423,27 +427,33 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
 
     var twoSub = i.prevCounted ? (y - 1) + ": " + i.prev + " · " + y + ": " + i.n
       : (y - 1) + " had " + i.prev + (i.prev === 1 ? " day" : " days") + " (30 or fewer, so it counts as 0)";
-    if (i.n <= EXEMPT && i.n > 0) twoSub += ". " + y + " is at 30 or fewer, so this rule can't apply yet.";
     stats.appendChild(statCard("Two-year total, " + (y - 1) + "–" + String(y).slice(2), i.two, "/ " + state.twoLimit, twoSub,
       { meter: i.two / state.twoLimit * 100, meterBad: i.overTwo, cls: i.overTwo ? "bad" : "" }));
 
     var nxSub = nx.n > 0 ? nx.n + " already planned in " + (y + 1) : (nx.binding === "two" ? "Reduced by days in " + y : "Full yearly allowance");
     stats.appendChild(statCard("Available in " + (y + 1), Math.max(0, nx.left), null, nxSub, { cls: nx.left < 0 ? "bad" : "" }));
 
-    // alerts
+    // status: always exactly one line-box, so the calendar below never moves
     var al = $("alerts"); al.textContent = "";
     var list = problems(state.days, y).concat(problems(state.days, y + 1));
-    list.forEach(function (p) {
-      var a = el("div", "alert"); a.appendChild(el("span", "mark", "!"));
-      var t = el("div"); var b = el("b", null, "Over your limit. "); t.appendChild(b); t.appendChild(document.createTextNode(p.text));
-      if (p.y === y + 1 && p.kind === "two") t.appendChild(document.createTextNode(" Days you plan in " + y + " count toward this."));
-      a.appendChild(t); al.appendChild(a);
-    });
-    if (!list.length && i.left >= 0 && i.left <= 10 && i.n > 0) {
-      var w = el("div", "alert warn"); w.appendChild(el("span", "mark", "!"));
-      var wt = el("div"); wt.appendChild(el("b", null, "Getting close. ")); wt.appendChild(document.createTextNode("Only " + i.left + " day" + (i.left === 1 ? "" : "s") + " left in " + y + "."));
-      w.appendChild(wt); al.appendChild(w);
+    var cls, head, msg;
+    if (list.length) {
+      var p0 = list[0];
+      cls = "alert"; head = "Over your limit. ";
+      msg = p0.kind === "year"
+        ? p0.y + " has " + countYear(state.days, p0.y) + " of " + state.yearLimit + " days."
+        : (p0.y - 1) + "–" + p0.y + " total is " + yearInfo(state.days, p0.y).two + " of " + state.twoLimit + " days.";
+      if (list.length > 1) msg += " (+" + (list.length - 1) + " more)";
+    } else if (i.left <= 10 && i.n > 0) {
+      cls = "alert warn"; head = "Getting close. ";
+      msg = "Only " + i.left + " day" + (i.left === 1 ? "" : "s") + " left in " + y + ".";
+    } else {
+      cls = "alert ok"; head = "Within your limits ";
+      msg = "for " + y + " and " + (y + 1) + ".";
     }
+    var a = el("div", cls); a.appendChild(el("span", "mark", cls === "alert ok" ? "✓" : "!"));
+    var t = el("div"); t.appendChild(el("b", null, head)); t.appendChild(document.createTextNode(msg));
+    a.appendChild(t); al.appendChild(a);
 
     renderMonths(y, i);
     renderSettings();
