@@ -207,6 +207,8 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
 .lock svg { width: 48px; height: 48px; color: var(--ireland); }
 .lock input { min-height: 48px; font: inherit; font-size: 1.1rem; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); }
 .lock .err { min-height: 1.4em; color: var(--over); font-weight: 700; margin: 0; }
+.lock .storage-warn { margin: 0; font-size: 0.9rem; background: var(--warn-soft); border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; }
+.vh { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; border: 0 !important; opacity: 0; }
 </style>
 </head>
 <body>
@@ -316,8 +318,10 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
     <h1>Ireland Day Counter</h1>
     <p class="hint" style="color:var(--muted);margin:0">Enter the passcode to open your calendar. This device will remember it, so you only do this once.</p>
     <label for="lockInput" style="font-weight:700">Passcode</label>
-    <input id="lockInput" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false">
+    <input id="lockUser" name="username" type="text" autocomplete="username" value="Ireland Day Counter" tabindex="-1" aria-hidden="true" class="vh" readonly>
+    <input id="lockInput" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false">
     <p class="err" id="lockErr" role="alert"></p>
+    <p class="storage-warn" id="storageWarn" hidden><b>This browser isn't keeping saved data, so it will ask for the passcode every time.</b> If the bar at the top of Safari is dark, you're in a Private tab: tap the tabs button and switch to a normal tab. Otherwise open Settings, then Apps, then Safari, and turn off <b>Block All Cookies</b>. If you opened this from an email app, open it in Safari instead.</p>
     <button class="btn primary" id="lockBtn" type="submit">Open my calendar</button>
   </form>
 </div>
@@ -710,6 +714,14 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
   }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  // Can this browser keep data at all? (False when storage is blocked.)
+  var storageOK = (function () {
+    try { localStorage.setItem("idc-test", "1"); var ok = localStorage.getItem("idc-test") === "1"; localStorage.removeItem("idc-test"); return ok; }
+    catch (e) { return false; }
+  })();
+  // Ask the browser to keep this site's data instead of clearing it.
+  function askPersist() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {} }
+
   function saveLocal(data) { lsSet(LS_KEY, JSON.stringify(data)); }
   function readLocal() { try { var s = lsGet(LS_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 
@@ -779,6 +791,7 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
     setTimeout(function () { try { $("lockInput").focus(); } catch (e) {} }, 50);
   }
   function hideLock() { $("lock").hidden = true; }
+  $("storageWarn").hidden = storageOK;
   function lockOut(msg) { connected = false; code = null; lsSet(CODE_KEY, null); setSync("local", "Locked"); showLock(msg); }
   $("lockForm").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -789,7 +802,8 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
     rpc("tracker_get", { p_code: v }).then(function (data) {
       $("lockBtn").disabled = false;
       if (data === null) { code = null; $("lockErr").textContent = "That passcode isn't right. Check it and try again."; return; }
-      lsSet(CODE_KEY, v); $("lockInput").value = "";
+      lsSet(CODE_KEY, v); askPersist();
+      $("lockInput").value = "";
       pull(true);
     }, function () {
       $("lockBtn").disabled = false; code = null;
@@ -811,6 +825,7 @@ body.dragging, body.dragging * { cursor: grabbing; -webkit-user-select: none; us
   } else if (!code) {
     showLock("");
   } else {
+    askPersist();
     setSync("", "Connecting…");
     pull(true);
   }
